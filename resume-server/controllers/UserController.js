@@ -1,4 +1,5 @@
 import User from "../models/User.js";
+import resume from "../models/Resume.js";
 import bcrypt from 'bcrypt'
 import jwt from 'jsonwebtoken'
 
@@ -10,7 +11,7 @@ const generateToken = (userId) => {
 // POST : /api/users/register
 export const registerUse = async(req, res) => {
     try {
-        const {name, email, password} = req.body();
+        const {name, email, password} = req.body;
 
         if(!name || !email || !password) {
             return res.status(400).json({message: 'Missing required fields'})
@@ -43,7 +44,7 @@ export const registerUse = async(req, res) => {
 // POST: /api/users/login
 export const login = async(req, res) => {
     try {
-        const {email, password} = req.body();
+        const {email, password} = req.body;
 
         if(!email || !password) {
             return res.status(400).json({message: 'missing fields'})
@@ -88,6 +89,20 @@ export const getUserById = async(req, res) => {
         return res.status(200).json({user})
 
     } catch(e) {
+        res.status(400).json({message: e.message})
+    }
+}
+
+
+
+// GET: /api/users/resumes
+export const getUserResumes = async(req, res) => {
+    try {
+        const userId = req.userId;
+
+        const resumes = await resume.find({userId})
+        return res.status(200).json({resumes})
+    } catch(error) {
         res.status(400).json({message: e.message})
     }
 }

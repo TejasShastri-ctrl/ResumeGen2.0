@@ -1,53 +1,69 @@
 import mongoose from "mongoose";
 
 const ResumeSchema = new mongoose.Schema({
-    userId: {type: mongoose.Schema.Types.ObjectId, ref: "User"},
-    title: {type: String, default: "Untitled Resume"},
-    public: {type: Boolean, default: false},
-    template: {type: String, default: "classic"},
-    accent_color: {type: String, default: '#3B82F6'},
-    professional_summary: {type: String, default: ''},
-    
-    skills: [{type: String}],
-    
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    title: { type: String, default: "Untitled Resume" },
+    public: { type: Boolean, default: false },
+    template: { type: String, default: "classic" },
+    accent_color: { type: String, default: '#3B82F6' },
+
+    skills: [{ type: String }],
+
     personal_info: {
-        image: {type: String, default: ''},
-        full_name: {type: String, default: ''},
-        profession: {type: String, default: ''},
-        email: {type: String, default: ''},
-        phone: {type: String, default: ''},
-        location: {type: String, default: ''},
-        linkedin: {type: String, default: ''},
-        website: {type: String, default: ''},
-        summary: {type: String, default: ''}
+        image: { type: String, default: '' },
+        full_name: { type: String, default: '' },
+        firstName: { type: String, default: '' },
+        lastName: { type: String, default: '' }, 
+        headline: { type: String, default: '' },
+        email: { type: String, default: '' },
+        phone: { type: String, default: '' },
+        location: { type: String, default: '' },
+        address: { type: String, default: '' },
+        linkedin: { type: String, default: '' },
+        github: { type: String, default: '' },
+        website: { type: String, default: '' },
+        summary: { type: String, default: '' }
     },
+
     experience: [
         {
-            company: {type: String},
-            position: {type: String},
-            start_date: {type: String},
-            end_date: {type: String},
-            description: {type: String},
-            is_current: {type: Boolean}
-
+            company: { type: String, default: '' },
+            position: { type: String, default: '' },
+            location: { type: String, default: '' },
+            start_date: { type: String, default: '' },
+            end_date: { type: String, default: '' },
+            description: { type: String, default: '' },
+            highlights: [{ type: String }],
+            is_current: { type: Boolean, default: false }
         }
     ],
+
     project: [
         {
-            name: {type: String},
-            type: {type: String},
-            description: {type: String},
+            name: { type: String, default: '' },
+            description: { type: String, default: '' },
+            link: { type: String, default: '' },
+            tech: [{ type: String }]
         }
     ],
+
     education: [
         {
-            institute: {type: String},
-            position: {type: String},
-            start_date: {type: String},
-            end_date: {type: String},
-            description: {type: String},
-            is_current: {type: Boolean}
-
+            institution: { type: String, default: '' },
+            degree: { type: String, default: '' },
+            field: { type: String, default: '' },
+            start_date: { type: String, default: '' },
+            end_date: { type: String, default: '' },
+            graduation_date: { type: String, default: '' },
+            gpa: { type: String, default: '' },
+            description: { type: String, default: '' },
+            is_current: { type: Boolean, default: false }
         }
-    ],
-})
+    ]
+}, { 
+    timestamps: true, minimize: false //empty object management
+});
+
+const resume =mongoose.model('Resume', ResumeSchema);
+
+export default resume;

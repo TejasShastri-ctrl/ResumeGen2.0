@@ -1,19 +1,28 @@
-import { FilePenLineIcon, PencilIcon, PlusIcon, Trash2Icon, UploadCloudIcon, XIcon } from 'lucide-react'
+import { FilePenLineIcon, LoaderCircleIcon, PencilIcon, PlusIcon, Trash2Icon, UploadCloudIcon, XIcon } from 'lucide-react'
 import React, { useEffect, useState } from 'react'
 
 import { dummyData } from '../assets/asset';
 import { useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import api from '../configs/api.js'
+import pdfToText from 'react-pdftotext'
+import { toast } from 'react-hot-toast'
 
 const Dashb = () => {
 
+  const { user, token } = useSelector(s => s.auth);
+  const dispatch = useDispatch();
+
+  const [loading, setLoading] = useState(false);
+
   const colors = [
-  "#4F46E5", // Indigo
-  "#0EA5E9", // Sky Blue
-  "#10B981", // Emerald
-  "#F59E0B", // Amber
-  "#EF4444", // Red
-  "#6B7280"  // Slate Gray
-];
+    "#4F46E5", // Indigo
+    "#0EA5E9", // Sky Blue
+    "#10B981", // Emerald
+    "#F59E0B", // Amber
+    "#EF4444", // Red
+    "#6B7280"  // Slate Gray
+  ];
 
   const navigate = useNavigate();
 
@@ -28,13 +37,28 @@ const Dashb = () => {
 
 
   const loadAllResumes = async () => {
-    setAllResumes(dummyData);
+    try {
+      const { data } = await api.get('/api/users/resumes', { headers: { Authorization: token } })
+      setAllResumes(data.resumes)
+    } catch (e) {
+      toast.error(e.message);
+      console.log(e.message);
+    }
   }
 
   const uploadResume = async (event) => {
     event.preventDefault();
-    setShowUpload(false);
-    navigate(`/app/builder/123`)
+    setLoading(true);
+    try {
+      const resumeText = await pdfToText(resume);
+      const { data } = await api.post('/api/ai/upload-resume', { title, resumeText }, { headers: { Authorization: token } })
+      setTitle('');
+      setShowUpload(false);
+      navigate(`/app/builder/${data.resumeId}`)
+    } catch (e) {
+      toast.error(e?.response?.data?.message || e.message)
+      console.log('upload res -', e.message)
+    }
   }
 
 
@@ -43,21 +67,46 @@ const Dashb = () => {
   }, [])
 
   const createResume = async (event) => {
-    event.preventDefault();
-    setShowCreate(false);
-    navigate('/app/builder/123')
+    try {
+      event.preventDefault();
+      const { data } = await api.post('/api/resumes/create', { title }, { headers: { Authorization: token } })
+      console.log('UPLOAD RESPONSE:', data);
+      setAllResumes([...allResumes, data.resume])
+      setTitle('');
+      setShowCreate(false);
+      navigate(`/app/builder/${data.resume._id}`)
+    } catch (e) {
+      toast.error(e?.response?.data?.message || e.message)
+      console.log('Create res - ', e.message);
+    }
 
   }
 
-  const deleteRes = async(resumeId) => {
-    const confirm = window.confirm('Are you sure you want to delete this resume?')
-    if(confirm) {
-      setAllResumes(prev => prev.filter(resume => resume.id != resumeId))
+  const deleteRes = async (resumeId) => {
+    try {
+      const confirm = window.confirm('Are you sure you want to delete this resume?')
+      if (confirm) {
+        const { data } = await api.delete(`/api/resumes/delete/${resumeId}`, { headers: { Authorization: token } })
+        setAllResumes(prev => prev.filter(resume => resume.id != resumeId))
+        toast.success(data.message)
+      }
+    } catch(e) {
+      toast.error(e.message);
     }
   }
 
   const editTitle = async (event) => {
-    event.preventDefault();
+    try {
+      event.preventDefault();
+      const {data} = api.put(`/api/resumes/update`, {resumeId: editResID, resumeData: {title}}, {headers: {Authorization: token}});
+      setAllResumes(allResumes.map(resume => resume._id === editResID ? {...resume, title} : resume))
+      setTitle('');
+      setEditResID('');
+      toast.success(data.message);
+    } catch(e) {
+      console.log(e.message);
+      toast.error(e.message);
+    }
   }
 
 
@@ -79,107 +128,111 @@ const Dashb = () => {
         </div>
 
 
-      <hr className='border-gray-400 my-6 sm:w-1/2 flex mx-auto' />
+        <hr className='border-gray-400 my-6 sm:w-1/2 flex mx-auto' />
 
-      <div className='grid grid-cols-2 sm:flex fkex-wrap gap-4'>
-        {allResumes.map((resume, index) => {
-          const baseColor = colors[index % colors.length]
-          return (
-            <button onClick={() => navigate(`/app/builder/${resume.id}`)} key={index} className='relative w-full sm:max-w-36 h-48 flex flex-col items-center justify-center rounded-lg gap-2 border group hover:shadow-lg transition-all duration-300 cursor-pointer' style={{
-              background: `linear-gradient(135deg, ${baseColor}10, ${baseColor}40),`,
-              borderColor: baseColor+ '40'
-            }}>
+        <div className='grid grid-cols-2 sm:flex fkex-wrap gap-4'>
+          {allResumes.map((resume, index) => {
+            const baseColor = colors[index % colors.length]
+            return (
+              <button onClick={() => navigate(`/app/builder/${resume.id}`)} key={index} className='relative w-full sm:max-w-36 h-48 flex flex-col items-center justify-center rounded-lg gap-2 border group hover:shadow-lg transition-all duration-300 cursor-pointer' style={{
+                background: `linear-gradient(135deg, ${baseColor}10, ${baseColor}40),`,
+                borderColor: baseColor + '40'
+              }}>
 
-              <FilePenLineIcon onClick={() => {setEditResID(resume.id)}} className='size-7 group-hover:scale-105 transition-all' style={{ color: baseColor}} />
-              <p className='text-sm group-hover:scale-105 transition-all px-2 text-center'>{resume.title}</p>
-              <p className="text-xs text-slate-700 opacity-80 group-hover:opacity-100 transition-all">Updated on {new Date(resume.lastUpdated).toLocaleDateString()}</p>
+                <FilePenLineIcon onClick={() => { setEditResID(resume.id) }} className='size-7 group-hover:scale-105 transition-all' style={{ color: baseColor }} />
+                <p className='text-sm group-hover:scale-105 transition-all px-2 text-center'>{resume.title}</p>
+                <p className="text-xs text-slate-700 opacity-80 group-hover:opacity-100 transition-all">Updated on {new Date(resume.lastUpdated).toLocaleDateString()}</p>
 
-              <div onClick={(e) => e.stopPropagation()} className='absolute top-1 right-1 group-hover:flex items-center hidden'>
-                <Trash2Icon onClick={() => {deleteRes(resume.id)}} className='size-7 p-1.5 hover:bg-white/50 rounded text-slate-700 transtion-colors' />
-                <PencilIcon onClick={() => {setEditResID(resume.id); setTitle(resume.title)}} className='size-7 p-1.5 hover:bg-white/50 rounded text-slate-700 transtion-colors' />
-              </div>
-
-            </button>
-          )
-        })}
-      </div>
-
-      <div>
-        {showCreate && (
-          <form onSubmit={createResume} onClick={() => setShowCreate(false)} className='fixed inset-0 bg-black/70 backdrop-blur bg-opacity-50 z-10 flex items-center justify-center'>
-            <div onClick={e => e.stopPropagation()} className='relative bg-slate-50 border shadow-md rounded-lg w-full max-w-sm p-6'>
-              <h2 className='text-xl font-bold mb-4'>Create a resume</h2>
-              <input onChange={(e)=>setTitle(e.target.value)} type='text' placeholder='Enter title' className='w-full px-4 py-2 mb-4 focus:border-green-600 ring-green-600' required />
-              <button className='w-full py-2 bg-green-600 text-white rounded hover:bg-green-700 transition-colors'>Create</button>
-              <XIcon className='absolute top-4 roght-4 text-slate-400 hover:text-slate-600 cursor-pointer transtion-colors' 
-              onClick={() => {
-                setShowCreate(false);
-                setTitle('')
-              }} 
-              />
-            </div>
-          </form>
-        )}
-
-        {showUpload && (
-          <form onSubmit={uploadResume} onClick={() => setShowUpload(false)} className='fixed inset-0 bg-black/70 backdrop-blur bg-opacity-50 z-10 flex items-center justify-center'>
-            <div onClick={e => e.stopPropagation()} className='relative bg-slate-50 border shadow-md rounded-lg w-full max-w-sm p-6'>
-              <h2 className='text-xl font-bold mb-4'>Upload resume</h2>
-              <input onChange={(e)=>setTitle(e.target.value)} value={title} type='text' placeholder='Enter title' className='w-full px-4 py-2 mb-4 focus:border-green-600 ring-green-600' required />
-
-              <div>
-                <label htmlFor='resume-input' className='block text-sm text-slate-700'>Select resume file
-                <div className="flex flex-col items-center justify-center gap-2 border group text-slate-400 border-slate-400 border-dashed rounded-md p-4 py-10 my-4 hover:border-green-500 hover:text-green-700 cursor-pointer transition-colors">
-                  {resume ? (
-                    <p className='text-green-700'>{resume.name}</p>
-                  ) : (
-                    <>
-                      <UploadCloudIcon className='size-14 stroke-1' />
-                      <p>Upload Resume</p>
-                    </>
-                  )}
+                <div onClick={(e) => e.stopPropagation()} className='absolute top-1 right-1 group-hover:flex items-center hidden'>
+                  <Trash2Icon onClick={() => { deleteRes(resume._id) }} className='size-7 p-1.5 hover:bg-white/50 rounded text-slate-700 transtion-colors' />
+                  <PencilIcon onClick={() => { setEditResID(resume._id); setTitle(resume.title) }} className='size-7 p-1.5 hover:bg-white/50 rounded text-slate-700 transtion-colors' />
                 </div>
-                </label>
 
-                <input type="file" id="resume-input" accept='.pdf' hidden
-                  onChange={(e) => setResume(e.target.files[0])}
+              </button>
+            )
+          })}
+        </div>
+
+        <div>
+          {showCreate && (
+            <form onSubmit={createResume} onClick={() => setShowCreate(false)} className='fixed inset-0 bg-black/70 backdrop-blur bg-opacity-50 z-10 flex items-center justify-center'>
+              <div onClick={e => e.stopPropagation()} className='relative bg-slate-50 border shadow-md rounded-lg w-full max-w-sm p-6'>
+                <h2 className='text-xl font-bold mb-4'>Create a resume</h2>
+                <input onChange={(e) => setTitle(e.target.value)} type='text' placeholder='Enter title' className='w-full px-4 py-2 mb-4 focus:border-green-600 ring-green-600' required />
+                <button className='w-full py-2 bg-green-600 text-white rounded hover:bg-green-700 transition-colors'>Create</button>
+                <XIcon className='absolute top-4 roght-4 text-slate-400 hover:text-slate-600 cursor-pointer transtion-colors'
+                  onClick={() => {
+                    setShowCreate(false);
+                    setTitle('')
+                  }}
                 />
               </div>
+            </form>
+          )}
 
-              <button className='w-full py-2 bg-green-600 text-white rounded hover:bg-green-700 transition-colors'>Upload Resume</button>
-              <XIcon className='absolute top-4 roght-4 text-slate-400 hover:text-slate-600 cursor-pointer transtion-colors' 
-              onClick={() => {
-                setShowUpload(false);
-                setTitle('');
-              }} 
-              />
-            </div>
-          </form>
-        )}
+          {showUpload && (
+            <form onSubmit={uploadResume} onClick={() => setShowUpload(false)} className='fixed inset-0 bg-black/70 backdrop-blur bg-opacity-50 z-10 flex items-center justify-center'>
+              <div onClick={e => e.stopPropagation()} className='relative bg-slate-50 border shadow-md rounded-lg w-full max-w-sm p-6'>
+                <h2 className='text-xl font-bold mb-4'>Upload resume</h2>
+                <input onChange={(e) => setTitle(e.target.value)} value={title} type='text' placeholder='Enter title' className='w-full px-4 py-2 mb-4 focus:border-green-600 ring-green-600' required />
+
+                <div>
+                  <label htmlFor='resume-input' className='block text-sm text-slate-700'>Select resume file
+                    <div className="flex flex-col items-center justify-center gap-2 border group text-slate-400 border-slate-400 border-dashed rounded-md p-4 py-10 my-4 hover:border-green-500 hover:text-green-700 cursor-pointer transition-colors">
+                      {resume ? (
+                        <p className='text-green-700'>{resume.name}</p>
+                      ) : (
+                        <>
+                          <UploadCloudIcon className='size-14 stroke-1' />
+                          <p>Upload Resume</p>
+                        </>
+                      )}
+                    </div>
+                  </label>
+
+                  <input type="file" id="resume-input" accept='.pdf' hidden
+                    onChange={(e) => setResume(e.target.files[0])}
+                  />
+                </div>
+
+                <button disabled={loading} className='w-full py-2 bg-green-600 text-white rounded hover:bg-green-700 transition-colors'>
+                  {loading && <LoaderCircleIcon className='animate-spin size-4 text-white' />}
+                  {loading ? 'Uploading...' : 'Upload Resume'}
+
+                </button>
+                <XIcon className='absolute top-4 roght-4 text-slate-400 hover:text-slate-600 cursor-pointer transtion-colors'
+                  onClick={() => {
+                    setShowUpload(false);
+                    setTitle('');
+                  }}
+                />
+              </div>
+            </form>
+          )}
 
 
 
-        {editResID && (
-          <form onSubmit={editTitle} onClick={() => setEditResID('')} className='fixed inset-0 bg-black/70 backdrop-blur bg-opacity-50 z-10 flex items-center justify-center'>
-            <div onClick={e => e.stopPropagation()} className='relative bg-slate-50 border shadow-md rounded-lg w-full max-w-sm p-6'>
-              <h2 className='text-xl font-bold mb-4'>Edit title</h2>
-              <input onChange={(e)=>setTitle(e.target.value)} type='text' placeholder='Enter title' className='w-full px-4 py-2 mb-4 focus:border-green-600 ring-green-600' required />
-              <button className='w-full py-2 bg-green-600 text-white rounded hover:bg-green-700 transition-colors'>Update</button>
-              <XIcon className='absolute top-4 roght-4 text-slate-400 hover:text-slate-600 cursor-pointer transtion-colors' 
-              onClick={() => {
-                setEditResID('');
-                setTitle('')
-              }} 
-              />
-            </div>
-          </form>
-        )}
+          {editResID && (
+            <form onSubmit={editTitle} onClick={() => setEditResID('')} className='fixed inset-0 bg-black/70 backdrop-blur bg-opacity-50 z-10 flex items-center justify-center'>
+              <div onClick={e => e.stopPropagation()} className='relative bg-slate-50 border shadow-md rounded-lg w-full max-w-sm p-6'>
+                <h2 className='text-xl font-bold mb-4'>Edit title</h2>
+                <input onChange={(e) => setTitle(e.target.value)} type='text' placeholder='Enter title' className='w-full px-4 py-2 mb-4 focus:border-green-600 ring-green-600' required />
+                <button className='w-full py-2 bg-green-600 text-white rounded hover:bg-green-700 transition-colors'>Update</button>
+                <XIcon className='absolute top-4 roght-4 text-slate-400 hover:text-slate-600 cursor-pointer transtion-colors'
+                  onClick={() => {
+                    setEditResID('');
+                    setTitle('')
+                  }}
+                />
+              </div>
+            </form>
+          )}
 
 
 
 
 
-      </div>
+        </div>
 
 
       </div>

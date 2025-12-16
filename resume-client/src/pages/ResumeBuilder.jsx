@@ -11,9 +11,13 @@ import ExpForm from '../components/ExpForm';
 import EducationForm from '../components/EducationForm';
 import ProjectForm from '../components/ProjectForm';
 import SkillsForm from '../components/SkillsForm';
+import { useSelector } from 'react-redux';
+import api from '../configs/api';
+import toast from 'react-hot-toast';
 
 const ResumeBuilder = () => {
   const { resumeId } = useParams();
+  const {token} = useSelector(s => s.auth);
   const [activeSessionIndex, setASI] = useState(0);
   const [removeBG, setRemoveBG] = useState(false);
 
@@ -32,12 +36,16 @@ const ResumeBuilder = () => {
   })
 
   const loadExistingResume = async () => {
-    const resume = dummyData.find(resume => resume.id === resumeId);
-    if (resume) {
-      setResData(resume);
-      document.title = resume.title;
+    try {
+      const {data} = await api.get('/api/resumes/get' + resumeId, {headers :{Authorization: true}})
+      if(data.resume) {
+        setResData(data.resume);
+        document.title = data.resume.title;
+      }
+    } catch(e) {
+      console.log(e.message);
     }
-  }
+  } 
 
   // FIXED: Added dependency array to prevent infinite loop
   useEffect(() => {
@@ -57,7 +65,19 @@ const ResumeBuilder = () => {
 
 
   const changeVisibility = async ( ) => {
-    setResData({...resData, public: !resData.public})
+    try {
+      const formData = new FormData();
+      formData.append("resumeId", resumeId);
+      formData.append("resumeData", JSON.stringify({public: !resData.public}));
+
+      // need to update in db too
+      const {data} = await api.put(`/api/resumes/update`, formData, {headers: {Authorization: token}})
+
+      setResData({...resData, public: !resData.public})
+      toast.success(data.message)
+    } catch(e) {
+      console.log('error in change visibility')
+    }
   }
 
   const handleShare = () => {
@@ -68,6 +88,27 @@ const ResumeBuilder = () => {
       navigator.share({url: resumeURL, text: "My Resume"})
     } else {
       alert('Sharing not supported on this browser')
+    }
+  }
+
+  const saveResume = async() => {
+    try {
+      let updatedResumeData = structuredClone(resData); //huh
+      if(typeof(resData.personal_info.image === 'object')) {
+        delete updatedResumeData.personal_info.image;
+
+        const formData = new FormData();
+        formData.append('resumeId', resumeId);
+        formData.append('resumeData', JSON.stringify(updatedResumeData));
+        removeBG && formData.append("removeBackground", "yes");
+        typeof resData.personal_info.image === 'object' && formData.append("image", resData.personal_info.image)
+
+        const {data} = await api.put('/api/resumes/update', formData, {headers: {Authorization: token}})
+        setResData(data.resume)
+        toast.success(data.message);
+      }
+    } catch(e) {
+      console.error("Error saving resume", e.message);
     }
   }
 
@@ -179,7 +220,8 @@ const ResumeBuilder = () => {
                 }
               </div>
 
-              <button className='text-green-600 bg-green-200 ring hoer:ring-green-400 transition-all rounded-md px-6 py-2 mt-6 text-sm'>
+              <button onClick={() => {toast.promise(saveResume, {loading: 'saving...'})}}
+               className='text-green-600 bg-green-200 ring hoer:ring-green-400 transition-all rounded-md px-6 py-2 mt-6 text-sm'>
                 Save Changes
               </button>
 
